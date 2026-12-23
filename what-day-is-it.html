@@ -4,7 +4,7 @@
 .w{width:100%;max-width:950px;margin:auto;padding:72px 20px 48px;flex:1;display:flex;flex-direction:column}.w.cover{justify-content:center}
 .home{position:absolute;left:16px;top:16px;color:var(--ink);text-decoration:none;font-size:15px}
 .home,button,summary{cursor:pointer}.home,button{border:1px solid var(--line);background:var(--card);padding:8px 14px;border-radius:2px}
-button{font:inherit;color:var(--ink);transition:.1s}button:hover{transform:translate(-2px,-2px);box-shadow:2px 2px 0 var(--ink)}button.on{background:var(--ink);color:var(--card)}
+select{font:inherit;color:var(--ink);border:1px solid var(--line);background:var(--card);padding:8px 10px;border-radius:2px}button{font:inherit;color:var(--ink);transition:.1s}button:hover{transform:translate(-2px,-2px);box-shadow:2px 2px 0 var(--ink)}button.on{background:var(--ink);color:var(--card)}
 h1,h2,h3{font-family:"Noto Serif TC",serif;text-align:center;margin:0}h1{font-size:clamp(34px,5.6vw,56px);letter-spacing:.12em;margin-bottom:clamp(34px,7vh,72px)}
 h2{font-size:clamp(26px,4vw,40px)}h3{margin:clamp(26px,4.5vh,44px) 0 14px;font-size:clamp(22px,3vw,30px)}
 .bar{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-bottom:22px}
@@ -360,15 +360,16 @@ const DAYS=[
 ];
 /* ===== 資料結束 ===== */
 const AUDIO={};
-const $=s=>document.querySelector(s),Z=LANG=='zh';let cur=null,lv=0,simp=false,run=0,month=null,audioEl=null;
+const $=s=>document.querySelector(s),Z=LANG=='zh';let cur=null,lv=0,simp=false,run=0,month=null,audioEl=null,enRate=parseFloat(localStorage.getItem('whatDayEnRate'))||0.9,paused=false;
 const conv=window.OpenCC?OpenCC.Converter({from:'tw',to:'cn'}):x=>x,T=s=>simp?conv(s):s;
 const date=d=>{const[m,n]=d.split('-').map(Number);return Z?m+'月'+n+'日':['January','February','March','April','May','June','July','August','September','October','November','December'][m-1]+' '+n};
 function voice(){const a=speechSynthesis.getVoices().filter(v=>!/eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley/i.test(v.name));
 if(Z&&simp)return a.find(v=>/婷婷|tingting/i.test(v.name))||a.find(v=>/^zh[-_]CN/i.test(v.lang));if(Z)return a.find(v=>/美佳|mei-?jia/i.test(v.name))||a.find(v=>/^zh[-_]TW/i.test(v.lang));
-const e=a.filter(v=>/^en[-_]/i.test(v.lang)),s=v=>(/US/.test(v.lang)?3:1)+(/Samantha|Google US|Aria|Jenny|Ava|Natural|Premium|Enhanced/i.test(v.name)?5:0);return e.sort((x,y)=>s(y)-s(x))[0]}
+return a.find(v=>/Google UK English Male/i.test(v.name))||a.find(v=>/^en[-_]GB/i.test(v.lang)&&/male/i.test(v.name))||a.find(v=>/^en[-_]GB/i.test(v.lang))||a.find(v=>/^en[-_]/i.test(v.lang))}
 const fix=t=>Z?t.replace(/漂亮/g,'票亮').replace(/種樹/g,'眾樹'):t;
-function stop(){run++;speechSynthesis.cancel();if(audioEl){audioEl.pause();audioEl=null}}
-function speak(list){stop();const me=run;let i=0;const next=()=>{if(me!=run||i>=list.length)return;const raw=list[i++];if(Z&&simp&&AUDIO[conv(raw)]){audioEl=new Audio(AUDIO[conv(raw)]);audioEl.onended=()=>setTimeout(next,350);audioEl.play();return}const u=window.u=new SpeechSynthesisUtterance(fix(raw));const v=voice();if(v)u.voice=v;u.lang=Z?(simp?'zh-CN':'zh-TW'):'en-US';u.rate=Z?(lv?.95:.8):.9;u.onend=()=>setTimeout(next,450);speechSynthesis.speak(u)};next()}
+function stop(){run++;paused=false;speechSynthesis.cancel();if(audioEl){audioEl.pause();audioEl=null}}
+function pauseToggle(btn){if(paused){speechSynthesis.resume();paused=false;btn.textContent='Pause'}else{speechSynthesis.pause();paused=true;btn.textContent='Resume'}}
+function speak(list){stop();const me=run;let i=0;const next=()=>{if(me!=run||i>=list.length)return;const raw=list[i++];if(Z&&simp&&AUDIO[conv(raw)]){audioEl=new Audio(AUDIO[conv(raw)]);audioEl.onended=()=>setTimeout(next,350);audioEl.play();return}const u=window.u=new SpeechSynthesisUtterance(fix(raw));const v=voice();if(v)u.voice=v;u.lang=Z?(simp?'zh-CN':'zh-TW'):'en-GB';u.rate=Z?(lv?.95:.8):enRate;u.onend=()=>setTimeout(next,450);speechSynthesis.speak(u)};next()}
 const items=()=>Z?DAYS[cur].lv[lv]:DAYS[cur];
 const say=el=>speak([el.dataset.s]);
 const b=(t,f,on)=>`<button class="${on?'on':''}" onclick="${f}">${t}</button>`;
@@ -379,9 +380,9 @@ if(cur===null){const idx=DAYS.map((d,i)=>i);const show=(month===null?idx.slice(-
 const d=DAYS[cur],c=items();
 m.innerHTML=`<div class="bar">${b(Z?'日期列表':'All dates','cur=null;draw()')}${Z?b('繁體','simp=false;draw()',!simp)+b('简体','simp=true;draw()',simp)+b(T('初級'),'lv=0;draw()',!lv)+b(T('中級'),'lv=1;draw()',lv):''}</div>
 <div class="date">${date(d.d)}</div><h2>${T(d.n)}</h2>${d.img?`<img src="${d.img}" alt="${T(d.n)}">`:''}
-<div class="bar">${b(Z?T('朗讀'):'Read aloud','speak(items().p)')}${b(Z?'停止':'Stop','stop()')}</div>
+<div class="bar">${b(Z?T('朗讀'):'Read aloud','speak(items().p)')}${Z?'':`<button onclick="pauseToggle(this)">Pause</button>`}${b(Z?'停止':'Stop','stop()')}${Z?'':`<select aria-label="語速" onchange="enRate=parseFloat(this.value);localStorage.setItem('whatDayEnRate',enRate)">${[0.7,0.8,0.9,1,1.1].map(r=>`<option value="${r}"${r===enRate?' selected':''}>語速 ${r.toFixed(1)}</option>`).join('')}</select>`}</div>
 <div class="box text">${c.p.map(p=>s('p',p)).join('')}</div><h3>${Z?T('生詞'):'Vocabulary'}</h3>`+
 c.v.map(v=>`<div class="box">${s('b',v[0])}${Z?`${v[1]}<br><small>EN ${v[2]}　日 ${v[3]}</small>`:`<small>${v[1]}　${v[2]}</small><br>${s('span',v[3])}`}</div>`).join('')+
 `<h3>${Z?T('問答'):'Questions'}</h3>`+d.q.map((q,i)=>`<div class="box">${i+1}. ${s('span',q[0])}<details><summary><small>${Z?T('參考回答'):'Sample answer'}</small></summary>${T(q[1])}</details></div>`).join('')}
-speechSynthesis.getVoices();draw();
+speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices();draw();
 </script></body></html>
